@@ -1,0 +1,19 @@
+[build]
+  base = "myra-admin-ui"
+  command = "npm install && npm run build"
+  publish = "dist"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[build.environment]
+  NODE_VERSION = "20"
+  VITE_API_TIMEOUT_MS = "12000"
+  VITE_API_RETRY_ATTEMPTS = "2"
+  VITE_API_RETRY_BASE_DELAY_MS = "300"
+  VITE_API_RATE_LIMIT_PER_MINUTE = "120"
+  VITE_ENABLE_DEMO_FALLBACKS = "false"
+  VITE_ENABLE_API_LOGGING = "false"
+  VITE_REQUIRE_ENV_VALIDATION = "true"

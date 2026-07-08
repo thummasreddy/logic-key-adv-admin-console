@@ -83,7 +83,8 @@ export function RegisterBusinessPage() {
         description: "Continue to the temporary MVP payment page.",
         variant: "success"
       });
-      navigate(`/mock-payment/${registration.id}`);
+      localStorage.setItem("myra-registration-data", JSON.stringify(registration));
+      navigate(`/mock-payment/${registration.tenantId}?subscriptionId=${registration.subscriptionId}`);
     },
     onError: () =>
       toast({

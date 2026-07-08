@@ -5,19 +5,19 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 import { DOCUMENT_REVIEW_MESSAGE } from "@/features/onboarding/onboarding.data";
-import { getBusinessRegistration } from "@/features/onboarding/onboarding.api";
+import { getOnboardingStatus } from "@/features/onboarding/onboarding.api";
 import { customerDashboardMessages } from "@/features/onboarding/onboarding.copy";
 import { PublicNav } from "@/public/pages/PublicLandingPage";
 
 export function OnboardingSuccessPage() {
-  const { registrationId = "" } = useParams();
-  const registrationQuery = useQuery({
-    queryKey: ["business-registration", registrationId],
-    queryFn: () => getBusinessRegistration(registrationId),
-    enabled: Boolean(registrationId)
+  const { tenantId = "" } = useParams();
+  const statusQuery = useQuery({
+    queryKey: ["onboarding-status", tenantId],
+    queryFn: () => getOnboardingStatus(tenantId),
+    enabled: Boolean(tenantId)
   });
 
-  if (registrationQuery.isLoading) return <LoadingSpinner label="Loading onboarding status" />;
+  if (statusQuery.isLoading) return <LoadingSpinner label="Loading onboarding status" />;
 
   return (
     <main className="min-h-screen bg-background text-foreground">
@@ -30,8 +30,7 @@ export function OnboardingSuccessPage() {
           <h1 className="text-4xl font-semibold tracking-normal sm:text-5xl">Payment successful.</h1>
           <p className="mt-4 max-w-3xl text-base leading-7 text-slate-300">
             Your business assistant setup is now pending admin approval. Our admin team will review your business details
-            and documents. Once approved, your embed code will be emailed to you
-            {registrationQuery.data?.businessEmail ? ` at ${registrationQuery.data.businessEmail}` : ""}.
+            and documents. Once approved, your embed code will be emailed to you.
           </p>
         </div>
       </section>
@@ -47,7 +46,7 @@ export function OnboardingSuccessPage() {
               Myra team completes review.
             </p>
             <div className="rounded-md border border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] px-4 py-3 text-sm font-medium text-[var(--color-warning)]">
-              Tenant status: PENDING_ADMIN_APPROVAL.
+              Tenant status: {statusQuery.data?.approvalStatus ?? "PENDING_ADMIN_APPROVAL"}.
             </div>
             <StatusTimeline />
             <div className="rounded-md border border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] px-4 py-3 text-sm font-medium text-[var(--color-warning)]">

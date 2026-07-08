@@ -1,29 +1,43 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { CheckCircle2, CreditCard, LockKeyhole, ReceiptText } from "lucide-react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "@/components/ui/toast";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { formatPlanPrice, getSubscriptionPlan } from "@/features/onboarding/onboarding.data";
-import { completeMockPayment, getBusinessRegistration } from "@/features/onboarding/onboarding.api";
+import { completeMockPayment, getOnboardingStatus } from "@/features/onboarding/onboarding.api";
 import { useAuthStore } from "@/features/auth/auth.store";
 import { PublicNav } from "@/public/pages/PublicLandingPage";
+import type { BusinessRegistration } from "@/features/onboarding/onboarding.types";
+
+function getRegistrationData(): BusinessRegistration | null {
+  try {
+    const raw = localStorage.getItem("myra-registration-data");
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
 
 export function MockPaymentPage() {
-  const { registrationId = "" } = useParams();
+  const { tenantId = "" } = useParams();
+  const [searchParams] = useSearchParams();
+  const subscriptionId = searchParams.get("subscriptionId") ?? "";
   const navigate = useNavigate();
   const setSelectedTenantId = useAuthStore((state) => state.setSelectedTenantId);
 
-  const registrationQuery = useQuery({
-    queryKey: ["business-registration", registrationId],
-    queryFn: () => getBusinessRegistration(registrationId),
-    enabled: Boolean(registrationId)
+  const registrationData = getRegistrationData();
+
+  const statusQuery = useQuery({
+    queryKey: ["onboarding-status", tenantId],
+    queryFn: () => getOnboardingStatus(tenantId),
+    enabled: Boolean(tenantId)
   });
 
   const paymentMutation = useMutation({
-    mutationFn: () => completeMockPayment(registrationId),
+    mutationFn: () => completeMockPayment(tenantId, subscriptionId),
     onSuccess: (result) => {
       toast({
         title: "Payment successful",
@@ -31,13 +45,13 @@ export function MockPaymentPage() {
         variant: "success"
       });
       setSelectedTenantId(result.tenantId);
-      navigate(`/onboarding-success/${registrationId}?tenantId=${result.tenantId}`, { replace: true });
+      navigate(`/onboarding-success/${tenantId}`, { replace: true });
     },
     onError: () => toast({ title: "Mock payment failed", description: "Please try again.", variant: "error" })
   });
 
-  if (registrationQuery.isLoading) return <LoadingSpinner label="Loading payment details" />;
-  if (!registrationQuery.data) {
+  if (statusQuery.isLoading) return <LoadingSpinner label="Loading payment details" />;
+  if (!statusQuery.data && !registrationData) {
     return (
       <main className="min-h-screen bg-background">
         <PublicNav />
@@ -52,8 +66,12 @@ export function MockPaymentPage() {
     );
   }
 
-  const registration = registrationQuery.data;
-  const plan = getSubscriptionPlan(registration.selectedSubscriptionPlan);
+  const businessName = registrationData?.businessName ?? tenantId;
+  const businessEmail = registrationData?.businessEmail ?? "";
+  const websiteUrl = registrationData?.websiteUrl ?? "";
+  const planId = registrationData?.selectedSubscriptionPlan;
+  const plan = planId ? getSubscriptionPlan(planId) : null;
+  const paymentStatus = statusQuery.data?.paymentStatus ?? registrationData?.paymentStatus ?? "PENDING_PAYMENT";
 
   return (
     <main className="min-h-screen bg-background text-foreground">
@@ -82,11 +100,11 @@ export function MockPaymentPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
-                <SummaryItem label="Business" value={registration.businessName} />
-                <SummaryItem label="Business email" value={registration.businessEmail} />
-                <SummaryItem label="Website" value={registration.websiteUrl} />
-                <SummaryItem label="Plan" value={plan.name} />
-                <SummaryItem label="Duration" value={`${plan.durationMonths} month${plan.durationMonths > 1 ? "s" : ""}`} />
+                <SummaryItem label="Business" value={businessName} />
+                <SummaryItem label="Business email" value={businessEmail} />
+                <SummaryItem label="Website" value={websiteUrl} />
+                {plan && <SummaryItem label="Plan" value={plan.name} />}
+                {plan && <SummaryItem label="Duration" value={`${plan.durationMonths} month${plan.durationMonths > 1 ? "s" : ""}`} />}
               </div>
               <div className="rounded-md border border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)] px-4 py-3 text-sm font-medium text-[var(--color-warning)]">
                 Payment integration is currently in test mode. This screen will later connect to Stripe, Razorpay, or another payment provider.
@@ -95,9 +113,9 @@ export function MockPaymentPage() {
                 <div className="flex items-center justify-between gap-4">
                   <div>
                     <p className="text-sm font-medium text-muted-foreground">Total due today</p>
-                    <p className="text-4xl font-semibold">{formatPlanPrice(plan)}</p>
+                    <p className="text-4xl font-semibold">{plan ? formatPlanPrice(plan) : "$0"}</p>
                   </div>
-                  <StatusBadge status={registration.paymentStatus} />
+                  <StatusBadge status={paymentStatus} />
                 </div>
               </div>
               <Button className="w-full bg-accent text-accent-foreground shadow-[0_12px_28px_rgba(200,154,75,0.24)] hover:bg-accent/90 hover:shadow-[0_16px_36px_rgba(200,154,75,0.28)]" size="lg" onClick={() => paymentMutation.mutate()} disabled={paymentMutation.isPending}>
