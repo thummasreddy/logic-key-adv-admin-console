@@ -25,6 +25,7 @@ const envSchema = z.object({
   VITE_ENABLE_DEMO_FALLBACKS: booleanFromEnv.default("false"),
   VITE_ENABLE_API_LOGGING: booleanFromEnv.default("false"),
   VITE_SENTRY_DSN: z.string().url().optional(),
+  VITE_WIDGET_SCRIPT_URL: z.string().default("/widget.js"),
   VITE_REQUIRE_ENV_VALIDATION: booleanFromEnv.default("false")
 });
 

@@ -103,5 +103,35 @@ The auth token might not be set in localStorage. After login, check `localStorag
 ### Response envelope issues
 All backend APIs return `{ success: boolean, data: T }`. The `createApiClient()` response interceptor in `apiClient.ts` automatically unwraps this. If a page is getting the raw envelope instead of the data, it might be using a raw axios instance instead of `createApiClient()`.
 
+## Cross-Repo E2E Testing Notes
+
+When testing the full tenant onboarding → widget journey across all three repos (`logic-key-adv-platform-api`, `logic-key-adv-admin-console`, `logic-key-adv-chat-widget`):
+
+### Repo Layout (logic-key-adv-platform-api)
+- Backend is microservices-based: tenant-service, chat-service, knowledge-service, analytics-service, lead-service, business-action-service, api-gateway
+- There is NO separate `backend/admin_api` directory — all embed-code, QR, approval, and admin routes live in `tenant-service`
+- Gateway routes `/myra-admin` and `/tenant-admin` both to tenant-service
+- Gateway routes `/widget/*` endpoints through widget_token middleware
+
+### Widget Testing (logic-key-adv-chat-widget)
+- Build the embeddable widget: `npm run build:embed` (produces `dist/widget.js`)
+- The embed build uses `vite.embed.config.ts` — ensure it has `define: { 'process.env.NODE_ENV': '"production"', 'process.env': '{}' }` to avoid "process is not defined" errors in browser
+- Create test HTML pages in `test/` with `<script>` tag using `data-tenant-id`, `data-api-base-url`, `data-api-key`, `data-source` attributes
+- Serve test pages with a static file server (e.g., `npx serve .` on port 9090)
+- Add the static server origin to `CORS_ALLOWED_ORIGINS` in the platform-api `.env`
+
+### Known Gateway Integration Issues (may be fixed in future)
+- The gateway's `widget_token.py` middleware resolves `widget_token` → `tenant_id` but only injects `X-Tenant-ID` header. It does NOT transform the request body (doesn't add `tenant_id` to body, doesn't strip `widget_token`). Downstream services require `tenant_id` in body and reject extra fields.
+- The `/tenants/validate-api-key` endpoint requires both `tenant_id` and `api_key`, but gateway only sends `api_key`. Workaround: seed Redis cache directly: `docker exec myra-redis redis-cli SETEX "gateway:widget-token:{api_key}" 86400 "{tenant_id}"`
+- The widget component's `MyraChatWidget.tsx` might not map `apiKey` → `widgetToken` in clientConfig. Check if `widgetToken: apiKey` is present.
+
+### Registration Route Mismatch (may be fixed in future)
+- Frontend `onboarding.api.ts` posts to `/api/v1/public/registrations` but gateway only has `/api/v1/onboarding` route. Registration form submission returns 404. Use direct API calls for tenant creation during testing.
+
+### Testing the QR Source Flow
+- Create a test HTML page with `data-source="qr"` on the widget script tag
+- Verify analytics payloads contain `"source":"qr"` using browser console fetch interceptor
+- The QR target URL should include `?source=qr` parameter (fixed in PR #17)
+
 ## Devin Secrets Needed
 No external secrets needed — all testing uses local docker-compose services with the admin user created above.

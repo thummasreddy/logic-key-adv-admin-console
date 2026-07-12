@@ -25,6 +25,7 @@ import { RegisterBusinessPage } from "@/public/pages/RegisterBusinessPage";
 import { PricingPage } from "@/public/pages/PricingPage";
 import { MockPaymentPage } from "@/public/pages/MockPaymentPage";
 import { OnboardingSuccessPage } from "@/public/pages/OnboardingSuccessPage";
+import { BusinessLandingPage } from "@/public/pages/BusinessLandingPage";
 
 function ThemeRoute({ theme, children, useStoredTheme }: { theme: "light" | "dark"; children: ReactNode; useStoredTheme?: boolean }) {
   useEffect(() => {
@@ -71,6 +72,7 @@ export const router = createBrowserRouter([
   { path: "/pricing", element: withTheme("dark", <PricingPage />, true) },
   { path: "/mock-payment/:tenantId", element: withTheme("dark", <MockPaymentPage />, true) },
   { path: "/onboarding-success/:tenantId", element: withTheme("dark", <OnboardingSuccessPage />, true) },
+  { path: "/t/:tenantId", element: withTheme("light", <BusinessLandingPage />) },
   { path: "/login", element: <Navigate to="/myra-admin/login" replace /> },
   { path: "/customer/dashboard", element: <Navigate to="/myra-admin/login" replace /> },
   { path: "/myra-admin", element: <Navigate to="/dashboard" replace /> },
